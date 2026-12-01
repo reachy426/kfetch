@@ -3,23 +3,23 @@
     
 </p>
 
-<h1 align="center">jfetch</h1>
+<h1 align="center">kfetch</h1>
 <p align="center">A minimal Linux fetch script</p>
 
 <p align="center">
-<a href="./license"><img src="https://img.shields.io/github/license/Jimmysit0/jfetch?style=for-the-badge&logo=appveyor"></a>
+<a href="./license"><img src="https://img.shields.io/github/license/reachy426/kfetch?style=for-the-badge&logo=appveyor"></a>
 </p>
 
 ### Installing
-**Arch:** [jfetch-git](https://aur.archlinux.org/packages/jfetch-git/) (AUR)  
+**Arch:** [kfetch-git](https://aur.archlinux.org/packages/kfetch-git/) (AUR)  
 **macOS:** clone the repo and run `make install` (installs to `/usr/local`, no sudo needed)  
 **Other Distros:** clone the repo and run `sudo make install`
 
 ### Customization
-`jfetch` can be configured and customized modifying the source, for example:
+`kfetch` can be configured and customized modifying the source, for example:
 ```
 wm = ${wm}
 ```
 
-### More: \[[Wiki](https://github.com/Jimmysit0/jfetch/wiki)\] \[[Installation](https://github.com/Jimmysit0/jfetch/wiki/Installation)\] \[[Customization](https://github.com/Jimmysit0/jfetch/wiki/customization)\]
+### More: \[[Wiki](https://github.com/reachy426/kfetch/wiki)\] \[[Installation](https://github.com/reachy426/kfetch/wiki/Installation)\] \[[Customization](https://github.com/reachy426/kfetch/wiki/customization)\]
 
