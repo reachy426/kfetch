@@ -12,6 +12,7 @@
 
 ### Installing
 **Arch:** [jfetch-git](https://aur.archlinux.org/packages/jfetch-git/) (AUR)  
+**macOS:** clone the repo and run `make install` (installs to `/usr/local`, no sudo needed)  
 **Other Distros:** clone the repo and run `sudo make install`
 
 ### Customization

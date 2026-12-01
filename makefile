@@ -1,14 +1,14 @@
-PREFIX ?= /usr
+UNAME := $(shell uname)
+PREFIX ?= $(if $(filter Darwin,$(UNAME)),/usr/local,/usr)
 MANDIR ?= $(PREFIX)/share/man
 
 default:
 	@printf "targets:\n  make install\n  make uninstall\n"
 
 install:
-	@mkdir -p $(DESTDIR)$(PREFIX)/bin
-	@install -Dm755 jfetch $(DESTDIR)$(PREFIX)/bin/jfetch
-	@mkdir -p $(DESTDIR)$(MANDIR)/man1
-	@cp -p jfetch.1 $(DESTDIR)$(MANDIR)/man1
+	@mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(MANDIR)/man1
+	@install -m 755 jfetch $(DESTDIR)$(PREFIX)/bin/jfetch
+	@install -m 644 jfetch.1 $(DESTDIR)$(MANDIR)/man1/jfetch.1
 
 uninstall:
 	@rm -f $(DESTDIR)$(PREFIX)/bin/jfetch

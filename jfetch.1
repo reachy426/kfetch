@@ -1,11 +1,13 @@
 .\" Manpage for jfetch. 
 .TH jfetch 1 "February 2021" "jfetch man page" "User Commands" 
 .SH NAME 
-jfetch \- A minimal Linux fetch script 
+jfetch \- A minimal fetch script for Linux and macOS 
 .SH SYNOPSIS 
 jfetch 
 .SH DESCRIPTION 
-jfetch is a bash script which displays information about your system. 
+jfetch is a POSIX sh script which displays information about your system.
+On macOS it reports the product version from sw_vers, the Aqua window server,
+and the Darwin kernel; on Linux it reads /etc/os-release and the X11 window manager. 
 .SH OPTIONS 
 
 user = ${USER}

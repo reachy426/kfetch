@@ -1,33 +1,36 @@
 #!/bin/sh
+## os
+os=$(uname -s)
+
 ## hostname
-host=$(hostname)
+host=$(hostname -s 2>/dev/null) || host=$(hostname)
 
 ## os (distro)
-if [ "$(uname)" = "Darwin" ]; then
+if [ "$os" = "Darwin" ]; then
     PRETTY_NAME="macOS $(sw_vers -productVersion)"
 else
-    read -r kernel < /proc/sys/kernel/osrelease
     . /etc/os-release
 fi
 
 ## wm
-if [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
+if [ "$os" = "Darwin" ]; then
+    wm="Aqua" # macOS has a single fixed window server; no WM to query
+elif [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
     id=$(xprop -root -notype _NET_SUPPORTING_WM_CHECK)
     id=${id##* }
     wm=$(xprop -id "$id" -notype -len 100 -f _NET_WM_NAME 8t |
         grep '^_NET_WM_NAME' | cut -d\" -f 2)
-elif [ "$(uname)" = "Darwin" ]; then
-    wm="Aqua" #TODO: find if theres a way to fetch the wm on macos
 fi
 
 ## kernel
 ke=$(uname -s -r)
 
 ## colors
-magenta='[35m'
-cyan='[36m'
-white='[37m'
-reset='[0m'
+esc=$(printf '\033')
+magenta="${esc}[35m"
+cyan="${esc}[36m"
+white="${esc}[37m"
+reset="${esc}[0m"
 
 ## output
 printf '%s\n' "
