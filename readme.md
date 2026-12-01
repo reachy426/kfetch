@@ -34,15 +34,19 @@ Rows hide themselves when their data is unavailable:
 
 - `git` — outside a git work tree, or `git` not installed. Shows `branch`, plus `±N` when the tree is dirty; detached HEAD shows the short SHA.
 - `dsk` — `df` missing or unparsable.
-- `tok` — no pi session logs. Today / all-time token totals from pi agent session files, cached in `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens` for one minute.
-- `bal` — no key (`$DEEPSEEK_API_KEY`, else `providers.Deepseek.apiKey` in `~/.pi/agent/models.json`), no `curl`, or the request fails with no cache to fall back on. Cached in `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` for ten minutes, `curl -m 3`. The key is never printed.
+- `tok` — no pi session logs yet. Today / all-time token totals from pi agent session files. The totals live in `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`; when a session log is newer than that file a rescan starts **in the background**, so the printed row is the last known value and the current run never waits (the first ever run prints no `tok` row).
+- `bal` — no key (`$DEEPSEEK_API_KEY`, else `providers.Deepseek.apiKey` in `~/.pi/agent/models.json`), no `curl`, or no cache yet. Cached in `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` for ten minutes; a stale cache is refreshed in the background with `curl -m 10` while the previous value keeps printing, so the network is never on the critical path. The key is never printed.
 
 数据缺失时对应行不显示：
 
 - `git` — 不在 git 仓库内，或未安装 git。显示分支名，工作区脏时附 `±N`；detached HEAD 显示短 SHA。
 - `dsk` — `df` 缺失或无法解析。
-- `tok` — 无 pi 会话日志。今日 / 累计 token 总量，缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`，一分钟刷新。
-- `bal` — 无 key（优先 `$DEEPSEEK_API_KEY`，否则 `~/.pi/agent/models.json` 中的 `providers.Deepseek.apiKey`）、无 `curl`、或请求失败且无缓存可回落。缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` 十分钟，`curl -m 3`。key 不会输出。
+- `tok` — 还没有 pi 会话日志。今日 / 累计 token 总量；计数缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`，一旦有日志比缓存新，就在**后台**重扫，本次仍打印上次结果，绝不阻塞（首次运行没有 `tok` 行）。
+- `bal` — 无 key（优先 `$DEEPSEEK_API_KEY`，否则 `~/.pi/agent/models.json` 中的 `providers.Deepseek.apiKey`）、无 `curl`、或还没缓存。缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` 十分钟；过期时后台 `curl -m 10` 刷新，同时继续显示旧值，网络永不在阻塞路径上。key 不会输出。
+
+Hot path is local-only: `uname`, `sw_vers`, `hostname`, `df`, one `git status` when inside a repo, plus two cache reads — around 70 ms. Network and log scanning only ever happen in background jobs.
+
+热路径只做本地操作：`uname`、`sw_vers`、`hostname`、`df`、仓库内一次 `git status`，再加两次缓存读取，约 70 ms。网络与日志扫描只在后台任务里发生。
 
 The Apple mark on the left is plain ASCII, no external logo file.
 

@@ -41,7 +41,7 @@ dsk=$(df -k / 2>/dev/null | awk 'NR == 2 {
     else if (f != "") printf "%dk free", f
 }')
 
-## tokens (from pi agent session logs, refreshed at most once a minute)
+## tokens (from pi agent session logs; rescanned only when a log changed)
 logs="$HOME/.pi/agent/sessions $HOME/.pi/agent/subagents/sessions"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/kfetch/tokens"
 scan() {
@@ -55,26 +55,27 @@ scan() {
             }
             END { printf "%d %d\n", day + 0, sum + 0 }'
 }
-if [ -f "$cache" ] && [ -z "$(find "$cache" -mmin +1 2>/dev/null)" ]; then
+needs=0
+if [ -f "$cache" ]; then
     tok=$(cut -d' ' -f1,2 "$cache")
+    [ -n "$(find $logs -name '*.jsonl' -newer "$cache" 2>/dev/null | head -n 1)" ] && needs=1
 else
-    tok=$(scan)
-    mkdir -p "${cache%/*}" && printf '%s\n' "$tok" >"$cache"
+    needs=1
+fi
+if [ "$needs" = 1 ]; then
+    # off the critical path: show the last known totals, rescan in background
+    ( mkdir -p "${cache%/*}" && scan >"$cache.tmp" && mv "$cache.tmp" "$cache" ) \
+        >/dev/null 2>&1 &
 fi
 case $tok in *" 0") tok= ;; esac
 
-## deepseek balance (10 min cache; key never printed)
+## deepseek balance (10 min cache, refreshed in background; key never printed)
 bkey=${DEEPSEEK_API_KEY:-$(awk '/^[[:space:]]*"Deepseek"/ { f = 1; next }
     f && /"apiKey"/ { gsub(/^[^:]*:[[:space:]]*"|".*$/, ""); print; exit }' \
     "$HOME/.pi/agent/models.json" 2>/dev/null)}
 bcache="${cache%/*}/balance"
-bal=
-if [ -f "$bcache" ] && [ -n "$(find "$bcache" -mmin -10 2>/dev/null)" ]; then
-    bal=$(cat "$bcache")
-elif [ -n "$bkey" ] && command -v curl >/dev/null 2>&1; then
-    bal=$(curl -fsS -m 3 -H "Authorization: Bearer $bkey" \
-        https://api.deepseek.com/user/balance 2>/dev/null |
-        awk -F'"' '{
+parsebal() {
+    awk -F'"' '{
             for (i = 1; i < NF; i++) {
                 if ($i == "currency") c = $(i + 2)
                 if ($i == "total_balance") b = $(i + 2)
@@ -84,12 +85,16 @@ elif [ -n "$bkey" ] && command -v curl >/dev/null 2>&1; then
             if (b == "") exit
             s = c == "CNY" ? "¥" : c == "USD" ? "$" : c " "
             print s b
-        }')
-    if [ -n "$bal" ]; then
-        mkdir -p "${bcache%/*}" && printf '%s\n' "$bal" >"$bcache"
-    elif [ -f "$bcache" ]; then
-        bal=$(cat "$bcache")
-    fi
+        }'
+}
+bal=
+[ -f "$bcache" ] && bal=$(cat "$bcache")
+if [ -z "$(find "$bcache" -mmin -10 2>/dev/null)" ] && [ -n "$bkey" ] &&
+    command -v curl >/dev/null 2>&1; then
+    # never block the output: refresh off the critical path
+    ( curl -fsS -m 10 -H "Authorization: Bearer $bkey" \
+        https://api.deepseek.com/user/balance 2>/dev/null |
+        parsebal >"$bcache.tmp" && mv "$bcache.tmp" "$bcache" ) >/dev/null 2>&1 &
 fi
 
 ## colors
