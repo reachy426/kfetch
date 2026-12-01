@@ -12,7 +12,7 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
   :_________:        git ~ master ±1
    :_________`-;     dsk ~ 260G free
     `.__.-.__.'      tok ~ 202.0M today / 771.7M total
-                     bal ~ ¥12.96
+                     brew ~ 196 pkgs
 
     ʕ•ᴥ•ʔ welcome to MBP14, jonathan
 ```
@@ -28,25 +28,25 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
 | `git` | `git rev-parse` + `git status --porcelain` in cwd | same / 同左 |
 | `dsk` | `df -k /`, free space / 根分区剩余 | same / 同左 |
 | `tok` | pi session logs under `~/.pi/agent` | same / 同左 |
-| `bal` | `api.deepseek.com/user/balance` | same / 同左 |
+| `brew` | `brew --prefix` → `Cellar` + `Caskroom` counts | same (linuxbrew) / 同左 |
 
 Rows hide themselves when their data is unavailable:
 
 - `git` — outside a git work tree, or `git` not installed. Shows `branch`, plus `±N` when the tree is dirty; detached HEAD shows the short SHA.
 - `dsk` — `df` missing or unparsable.
 - `tok` — no pi session logs yet. Today / all-time token totals from pi agent session files. The totals live in `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`; when a session log is newer than that file a rescan starts **in the background**, so the printed row is the last known value and the current run never waits (the first ever run prints no `tok` row).
-- `bal` — no key (`$DEEPSEEK_API_KEY`, else `providers.Deepseek.apiKey` in `~/.pi/agent/models.json`), no `curl`, or no cache yet. Cached in `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` for ten minutes; a stale cache is refreshed in the background with `curl -m 10` while the previous value keeps printing, so the network is never on the critical path. The key is never printed.
+- `brew` — `brew` not installed, or `brew --prefix` fails. Counts formulae (`Cellar`) plus casks (`Caskroom`) by directory listing, no `brew list` call, ~15 ms, no network.
 
 数据缺失时对应行不显示：
 
 - `git` — 不在 git 仓库内，或未安装 git。显示分支名，工作区脏时附 `±N`；detached HEAD 显示短 SHA。
 - `dsk` — `df` 缺失或无法解析。
 - `tok` — 还没有 pi 会话日志。今日 / 累计 token 总量；计数缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`，一旦有日志比缓存新，就在**后台**重扫，本次仍打印上次结果，绝不阻塞（首次运行没有 `tok` 行）。
-- `bal` — 无 key（优先 `$DEEPSEEK_API_KEY`，否则 `~/.pi/agent/models.json` 中的 `providers.Deepseek.apiKey`）、无 `curl`、或还没缓存。缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/balance` 十分钟；过期时后台 `curl -m 10` 刷新，同时继续显示旧值，网络永不在阻塞路径上。key 不会输出。
+- `brew` — 未安装 brew，或 `brew --prefix` 失败。用目录列举统计 formula（`Cellar`）加 cask（`Caskroom`），不调 `brew list`，约 15 ms，不联网。
 
-Hot path is local-only: `uname`, `sw_vers`, `hostname`, `df`, one `git status` when inside a repo, plus two cache reads — around 70 ms. Network and log scanning only ever happen in background jobs.
+Hot path is local-only: `uname`, `sw_vers`, `hostname`, `df`, `brew --prefix`, one `git status` when inside a repo, plus a cache read — around 80 ms. Log scanning only ever happens in a background job.
 
-热路径只做本地操作：`uname`、`sw_vers`、`hostname`、`df`、仓库内一次 `git status`，再加两次缓存读取，约 70 ms。网络与日志扫描只在后台任务里发生。
+热路径只做本地操作：`uname`、`sw_vers`、`hostname`、`df`、`brew --prefix`、仓库内一次 `git status`，再加一次缓存读取，约 80 ms。日志扫描只在后台任务里发生。
 
 The Apple mark on the left is plain ASCII, no external logo file.
 

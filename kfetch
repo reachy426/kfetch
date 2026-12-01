@@ -69,32 +69,12 @@ if [ "$needs" = 1 ]; then
 fi
 case $tok in *" 0") tok= ;; esac
 
-## deepseek balance (10 min cache, refreshed in background; key never printed)
-bkey=${DEEPSEEK_API_KEY:-$(awk '/^[[:space:]]*"Deepseek"/ { f = 1; next }
-    f && /"apiKey"/ { gsub(/^[^:]*:[[:space:]]*"|".*$/, ""); print; exit }' \
-    "$HOME/.pi/agent/models.json" 2>/dev/null)}
-bcache="${cache%/*}/balance"
-parsebal() {
-    awk -F'"' '{
-            for (i = 1; i < NF; i++) {
-                if ($i == "currency") c = $(i + 2)
-                if ($i == "total_balance") b = $(i + 2)
-            }
-        }
-        END {
-            if (b == "") exit
-            s = c == "CNY" ? "¥" : c == "USD" ? "$" : c " "
-            print s b
-        }'
-}
-bal=
-[ -f "$bcache" ] && bal=$(cat "$bcache")
-if [ -z "$(find "$bcache" -mmin -10 2>/dev/null)" ] && [ -n "$bkey" ] &&
-    command -v curl >/dev/null 2>&1; then
-    # never block the output: refresh off the critical path
-    ( curl -fsS -m 10 -H "Authorization: Bearer $bkey" \
-        https://api.deepseek.com/user/balance 2>/dev/null |
-        parsebal >"$bcache.tmp" && mv "$bcache.tmp" "$bcache" ) >/dev/null 2>&1 &
+## brew: installed formula + cask count
+if command -v brew >/dev/null 2>&1 && bp=$(brew --prefix 2>/dev/null); then
+    nf=$(ls "$bp/Cellar" 2>/dev/null | wc -l | tr -d ' ')
+    nc=$(ls "$bp/Caskroom" 2>/dev/null | wc -l | tr -d ' ')
+    n=$(( ${nf:-0} + ${nc:-0} ))
+    [ "$n" -gt 0 ] && brews="$n pkgs"
 fi
 
 ## colors
@@ -138,7 +118,7 @@ row() { rows="$rows
 [ -n "$gits" ] && row git "$gits"
 [ -n "$dsk" ] && row dsk "$dsk"
 [ -n "$tok" ] && row tok "$(count "${tok% *}") today / $(count "${tok#* }}") total"
-[ -n "$bal" ] && row bal "$bal"
+[ -n "$brews" ] && row brew "$brews"
 
 printf '\n'
 LOGO="$logo" ROWS="$rows" logo_color="${esc}[97m" reset="$reset" awk 'BEGIN {
