@@ -25,6 +25,28 @@ fi
 ## kernel
 ke=$(uname -s -r)
 
+## tokens (from pi agent session logs, refreshed at most once a minute)
+logs="$HOME/.pi/agent/sessions $HOME/.pi/agent/subagents/sessions"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/kfetch/tokens"
+scan() {
+    find $logs -name '*.jsonl' 2>/dev/null | xargs grep -h '"totalTokens":[0-9]' 2>/dev/null |
+        awk -v today="$(date +%Y-%m-%d)" '
+            match($0, /"totalTokens":[0-9]+/) {
+                n = substr($0, RSTART + 14, RLENGTH - 14) + 0
+                d = match($0, /"timestamp":"[0-9][0-9-]*/) ? substr($0, RSTART + 13, 10) : ""
+                sum += n
+                if (d == today) day += n
+            }
+            END { printf "%d %d\n", day + 0, sum + 0 }'
+}
+if [ -f "$cache" ] && [ -z "$(find "$cache" -mmin +1 2>/dev/null)" ]; then
+    tok=$(cut -d' ' -f1,2 "$cache")
+else
+    tok=$(scan)
+    mkdir -p "${cache%/*}" && printf '%s\n' "$tok" >"$cache"
+fi
+case $tok in *" 0") tok= ;; esac
+
 ## colors
 esc=$(printf '\033')
 magenta="${esc}[35m"
@@ -32,12 +54,29 @@ cyan="${esc}[36m"
 white="${esc}[37m"
 reset="${esc}[0m"
 
+## tokens as 1.2M / 345k
+count() {
+    awk -v n="$1" 'BEGIN {
+        if (n >= 1000000) printf "%.1fM", n / 1000000
+        else if (n >= 1000) printf "%.1fk", n / 1000
+        else printf "%d", n
+    }'
+}
+
+extra=
+if [ -n "$tok" ]; then
+    day=${tok% *}
+    sum=${tok#* }
+    extra="
+  ${cyan}tok${white} ~ $(count "$day") today / $(count "$sum") total"
+fi
+
 ## output
 printf '%s\n' "
   ${cyan}os${white} ~ ${PRETTY_NAME}
   ${cyan}sh${white} ~ ${SHELL##*/}
   ${cyan}wm${white} ~ ${wm}
-  ${cyan}kr${white} ~ ${ke}
+  ${cyan}kr${white} ~ ${ke}${extra}
 
   ʕ•ᴥ•ʔ welcome to ${magenta}${host}${reset}, ${magenta}${USER}${reset}
 "
