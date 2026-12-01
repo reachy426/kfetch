@@ -6,8 +6,10 @@ kfetch \- A minimal fetch script for Linux and macOS
 kfetch 
 .SH DESCRIPTION 
 kfetch is a POSIX sh script which displays information about your system.
-On macOS it reports the product version from sw_vers, the Aqua window server,
-and the Darwin kernel; on Linux it reads /etc/os-release and the X11 window manager. 
+On macOS it reports the product version from sw_vers and the Darwin kernel, and
+omits the window manager row; on Linux it reads /etc/os-release and the X11
+window manager. It also shows today/total token counts from pi agent session
+logs when those exist.
 .SH OPTIONS 
 
 user = ${USER}
@@ -16,6 +18,8 @@ host = ${host}
 
 distro = ${PRETTY_NAME}
 
-wm = ${wm}
+wm = ${wm} (Linux/X11 only)
+
+tok = today / total
 .SH "REPORTING BUGS" 
 Report bugs to https://github.com/reachy426/kfetch/issues 

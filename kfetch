@@ -12,10 +12,8 @@ else
     . /etc/os-release
 fi
 
-## wm
-if [ "$os" = "Darwin" ]; then
-    wm="Aqua" # macOS has a single fixed window server; no WM to query
-elif [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
+## wm (Linux only: macOS has no selectable window manager)
+if [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
     id=$(xprop -root -notype _NET_SUPPORTING_WM_CHECK)
     id=${id##* }
     wm=$(xprop -id "$id" -notype -len 100 -f _NET_WM_NAME 8t |
@@ -71,11 +69,14 @@ if [ -n "$tok" ]; then
   ${cyan}tok${white} ~ $(count "$day") today / $(count "$sum") total"
 fi
 
+wmr=
+[ -n "$wm" ] && wmr="
+  ${cyan}wm${white} ~ ${wm}"
+
 ## output
 printf '%s\n' "
   ${cyan}os${white} ~ ${PRETTY_NAME}
-  ${cyan}sh${white} ~ ${SHELL##*/}
-  ${cyan}wm${white} ~ ${wm}
+  ${cyan}sh${white} ~ ${SHELL##*/}${wmr}
   ${cyan}kr${white} ~ ${ke}${extra}
 
   ʕ•ᴥ•ʔ welcome to ${magenta}${host}${reset}, ${magenta}${USER}${reset}
