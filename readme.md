@@ -44,9 +44,9 @@ Rows hide themselves when their data is unavailable:
 - `tok` — 还没有 pi 会话日志。今日 / 累计 token 总量；计数缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`，一旦有日志比缓存新，就在**后台**重扫，本次仍打印上次结果，绝不阻塞（首次运行没有 `tok` 行）。
 - `brew` — 未安装 brew，或 `brew --prefix` 失败。用目录列举统计 formula（`Cellar`）加 cask（`Caskroom`），不调 `brew list`，约 15 ms，不联网。
 
-Hot path is local-only: `uname`, `sw_vers`, `hostname`, `df`, `brew --prefix`, one `git status` when inside a repo, plus a cache read — around 80 ms. Log scanning only ever happens in a background job.
+Hot path is local-only and fork-lean: one `uname`, one `sw_vers`, one `git status` when inside a repo, one `df`, one cache read, plus shell-arithmetic formatting — around **35 ms**. Window-manager probing, log scanning and (on other branches) network calls never sit on that path.
 
-热路径只做本地操作：`uname`、`sw_vers`、`hostname`、`df`、`brew --prefix`、仓库内一次 `git status`，再加一次缓存读取，约 80 ms。日志扫描只在后台任务里发生。
+热路径只做本地操作且尽量少开进程：一次 `uname`、一次 `sw_vers`、仓库内一次 `git status`、一次 `df`、一次缓存读取，其余格式化全走 shell 算术 —— 约 **35 ms**。窗口管理器探测、日志扫描（以及其它分支上的网络请求）都不在阻塞路径上。
 
 The Apple mark on the left is plain ASCII, no external logo file.
 

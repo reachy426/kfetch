@@ -1,9 +1,11 @@
 #!/bin/sh
-## os
-os=$(uname -s)
+## os + kernel (one uname call)
+ke=$(uname -sr)
+os=${ke%% *}
 
 ## hostname
-host=$(hostname -s 2>/dev/null) || host=$(hostname)
+host=${HOSTNAME:-$(hostname 2>/dev/null)}
+host=${host%%.*}
 
 ## os (distro)
 if [ "$os" = "Darwin" ]; then
@@ -22,24 +24,36 @@ elif [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
         grep '^_NET_WM_NAME' | cut -d\" -f 2)
 fi
 
-## kernel
-ke=$(uname -s -r)
-
 ## git: branch + dirty count, only inside a work tree
-if command -v git >/dev/null 2>&1 && br=$(git rev-parse --abbrev-ref HEAD 2>/dev/null); then
-    [ "$br" = HEAD ] && br=$(git rev-parse --short HEAD 2>/dev/null)
-    n=$(git --no-optional-locks status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    [ "${n:-0}" -gt 0 ] && br="$br ±$n"
+if command -v git >/dev/null 2>&1 &&
+    gs=$(git --no-optional-locks status --porcelain=v1 --branch 2>/dev/null | {
+        IFS= read -r hdr || exit
+        n=0
+        while IFS= read -r _; do n=$((n + 1)); done
+        printf '%s|%s\n' "$hdr" "$n"
+    }); then
+    hdr=${gs%%|*}
+    n=${gs##*|}
+    br=${hdr#'## '}
+    br=${br%%...*}
+    case $br in
+    'HEAD '*) br=$(git rev-parse --short HEAD 2>/dev/null) ;;
+    'No commits yet on '*) br="(no commits)" ;;
+    *) br=${br%% *} ;;
+    esac
+    [ "$n" -gt 0 ] && br="$br ±$n"
     gits=$br
 fi
 
 ## disk: free space on /
-dsk=$(df -k / 2>/dev/null | awk 'NR == 2 {
-    f = $4
-    if (f >= 1048576) printf "%.0fG free", f / 1048576
-    else if (f >= 1024) printf "%.0fM free", f / 1024
-    else if (f != "") printf "%dk free", f
-}')
+dsk=$(df -k / 2>/dev/null | {
+    IFS= read -r _hdr || exit
+    read -r _fs _blocks _used avail _rest || exit
+    [ "$avail" -ge 0 ] 2>/dev/null || exit
+    if [ "$avail" -ge 1048576 ]; then printf '%dG free' $((avail / 1048576))
+    elif [ "$avail" -ge 1024 ]; then printf '%dM free' $((avail / 1024))
+    else printf '%dk free' "$avail"; fi
+})
 
 ## tokens (from pi agent session logs; rescanned only when a log changed)
 logs="$HOME/.pi/agent/sessions $HOME/.pi/agent/subagents/sessions"
@@ -57,7 +71,7 @@ scan() {
 }
 needs=0
 if [ -f "$cache" ]; then
-    tok=$(cut -d' ' -f1,2 "$cache")
+    read -r tday tsum <"$cache"
     [ -n "$(find $logs -name '*.jsonl' -newer "$cache" 2>/dev/null | head -n 1)" ] && needs=1
 else
     needs=1
@@ -67,13 +81,19 @@ if [ "$needs" = 1 ]; then
     ( mkdir -p "${cache%/*}" && scan >"$cache.tmp" && mv "$cache.tmp" "$cache" ) \
         >/dev/null 2>&1 &
 fi
-case $tok in *" 0") tok= ;; esac
+[ "${tsum:-0}" -gt 0 ] || tday= tsum=
 
 ## brew: installed formula + cask count
-if command -v brew >/dev/null 2>&1 && bp=$(brew --prefix 2>/dev/null); then
-    nf=$(ls "$bp/Cellar" 2>/dev/null | wc -l | tr -d ' ')
-    nc=$(ls "$bp/Caskroom" 2>/dev/null | wc -l | tr -d ' ')
-    n=$(( ${nf:-0} + ${nc:-0} ))
+bp=${HOMEBREW_PREFIX:-}
+if [ -z "$bp" ]; then
+    for c in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew; do
+        [ -d "$c/Cellar" ] && { bp=$c; break; }
+    done
+fi
+if [ -n "$bp" ]; then
+    n=0
+    for d in "$bp/Cellar/"*/; do [ -d "$d" ] && n=$((n + 1)); done
+    for d in "$bp/Caskroom/"*/; do [ -d "$d" ] && n=$((n + 1)); done
     [ "$n" -gt 0 ] && brews="$n pkgs"
 fi
 
@@ -86,11 +106,11 @@ reset="${esc}[0m"
 
 ## tokens as 1.2M / 345k
 count() {
-    awk -v n="$1" 'BEGIN {
-        if (n >= 1000000) printf "%.1fM", n / 1000000
-        else if (n >= 1000) printf "%.1fk", n / 1000
-        else printf "%d", n
-    }'
+    n=${1:-0}
+    if [ "$n" -ge 1000000 ]; then d=$((n / 100000)) u=M
+    elif [ "$n" -ge 1000 ]; then d=$((n / 100)) u=k
+    else printf '%d' "$n"; return; fi
+    printf '%d.%d%s' $((d / 10)) $((d % 10)) "$u"
 }
 
 
@@ -117,7 +137,7 @@ row() { rows="$rows
 
 [ -n "$gits" ] && row git "$gits"
 [ -n "$dsk" ] && row dsk "$dsk"
-[ -n "$tok" ] && row tok "$(count "${tok% *}") today / $(count "${tok#* }}") total"
+[ -n "$tsum" ] && row tok "$(count "$tday") today / $(count "$tsum") total"
 [ -n "$brews" ] && row brew "$brews"
 
 printf '\n'
