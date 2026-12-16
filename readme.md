@@ -10,7 +10,7 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
    .'`__`-'__``.     wm   ~ Quartz · 3840×2160
   :__________.-'     kr   ~ Darwin 27.3.0
   :_________:        git  ~ master ±1
-   :_________`-;     dsk  ~ 260G free · 16G RAM
+   :_________`-;     dsk  ~ 171/228G · 11/16G RAM
     `.__.-.__.'      tok  ~ 202.0M today / 771.7M total
                      brew ~ 196 pkgs
                      up   ~ 6d 4h · load 1.80
@@ -27,7 +27,7 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
 | `wm` | `Quartz` + cached `ioreg` / `system_profiler` resolution | `xprop` `_NET_WM_NAME` + `xrandr` (X11) |
 | `kr` | `uname -s -r` | `uname -s -r` |
 | `git` | `git rev-parse` + `git status --porcelain` in cwd | same / 同左 |
-| `dsk` | `df -k /` + `sysctl hw.memsize` | `df -k /` + `/proc/meminfo` |
+| `dsk` | `df -k /` + `sysctl hw.memsize` + `vm_stat` | `df -k /` + `/proc/meminfo` |
 | `tok` | pi session logs under `~/.pi/agent` | same / 同左 |
 | `brew` | `brew --prefix` → `Cellar` + `Caskroom` counts | same (linuxbrew) / 同左 |
 | `up` | `sysctl kern.boottime` + `vm.loadavg` | `/proc/uptime` + `/proc/loadavg` |
@@ -35,7 +35,7 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
 Rows hide themselves when their data is unavailable:
 
 - `git` — outside a git work tree, or `git` not installed. Shows `branch`, plus `±N` when the tree is dirty; detached HEAD shows the short SHA.
-- `dsk` — `df` missing or unparsable (still shows total RAM if readable).
+- `dsk` — used/total on `/` plus used/total RAM (`df` missing still shows RAM if readable).
 - `tok` — no pi session logs yet. Today / all-time token totals from pi agent session files. The totals live in `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`; when a session log is newer than that file a rescan starts **in the background**, so the printed row is the last known value and the current run never waits (the first ever run prints no `tok` row).
 - `brew` — `brew` not installed, or `brew --prefix` fails. Counts formulae (`Cellar`) plus casks (`Caskroom`) by directory listing, no `brew list` call, ~15 ms, no network.
 - `up` — uptime plus 1-minute load average.
@@ -43,7 +43,7 @@ Rows hide themselves when their data is unavailable:
 数据缺失时对应行不显示：
 
 - `git` — 不在 git 仓库内，或未安装 git。显示分支名，工作区脏时附 `±N`；detached HEAD 显示短 SHA。
-- `dsk` — 根分区剩余空间加内存总量（`df` 不可用时仍可单独显示内存）。
+- `dsk` — 根分区已用/总量加内存已用/总量（`df` 不可用时仍可单独显示内存）。
 - `tok` — 还没有 pi 会话日志。今日 / 累计 token 总量；计数缓存 `${XDG_CACHE_HOME:-~/.cache}/kfetch/tokens`，一旦有日志比缓存新，就在**后台**重扫，本次仍打印上次结果，绝不阻塞（首次运行没有 `tok` 行）。
 - `brew` — 未安装 brew，或 `brew --prefix` 失败。用目录列举统计 formula（`Cellar`）加 cask（`Caskroom`），不调 `brew list`，约 15 ms，不联网。
 - `up` — 系统已运行时间与 1 分钟平均负载。

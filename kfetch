@@ -18,8 +18,24 @@ if [ "$os" = "Darwin" ]; then
     } <<EOF
 $(sysctl -n machdep.cpu.brand_string hw.memsize kern.boottime vm.loadavg 2>/dev/null)
 EOF
-    [ "${mem_bytes:-0}" -gt 0 ] 2>/dev/null &&
-        mem="$(((mem_bytes + 536870912) / 1073741824))G RAM"
+    if [ "${mem_bytes:-0}" -gt 0 ] 2>/dev/null; then
+        mem_tot=$(((mem_bytes + 536870912) / 1073741824))
+        mem_used=$(vm_stat 2>/dev/null | awk '
+            /page size of/ { ps = $(NF-1) + 0 }
+            /^Anonymous pages:/ { anon = $NF + 0 }
+            /^Pages purgeable:/ { purg = $NF + 0 }
+            /^Pages wired down:/ { wired = $NF + 0 }
+            /^Pages occupied by compressor:/ { comp = $NF + 0 }
+            END {
+                if (ps > 0) {
+                    u = (anon - purg + wired + comp) * ps
+                    if (u < 0) u = 0
+                    printf "%d", (u + 536870912) / 1073741824
+                }
+            }')
+        if [ -n "$mem_used" ]; then mem="${mem_used}/${mem_tot}G RAM"
+        else mem="${mem_tot}G RAM"; fi
+    fi
     bsec=${boot_line#*sec = }
     bsec=${bsec%%,*}
     [ "${bsec:-0}" -gt 0 ] 2>/dev/null && up_s=$(($(date +%s) - bsec))
@@ -28,7 +44,16 @@ EOF
 else
     . /etc/os-release
     cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)
-    mem=$(awk '/^MemTotal:/{printf "%dG RAM", ($2 + 524288) / 1048576; exit}' /proc/meminfo 2>/dev/null)
+    mem=$(awk '
+        /^MemTotal:/     { t = $2 }
+        /^MemAvailable:/ { a = $2; has_a = 1 }
+        END {
+            if (t > 0) {
+                tot = int((t + 524288) / 1048576)
+                if (has_a) printf "%d/%dG RAM", int((t - a + 524288) / 1048576), tot
+                else printf "%dG RAM", tot
+            }
+        }' /proc/meminfo 2>/dev/null)
     if [ -r /proc/uptime ]; then
         read -r up_f _ </proc/uptime
         up_s=${up_f%%.*}
@@ -103,14 +128,20 @@ if command -v git >/dev/null 2>&1 &&
     gits=$br
 fi
 
-## disk: free space on /
+## disk: used/total on /
 dsk=$(df -k / 2>/dev/null | {
     IFS= read -r _hdr || exit
-    read -r _fs _blocks _used avail _rest || exit
-    [ "$avail" -ge 0 ] 2>/dev/null || exit
-    if [ "$avail" -ge 1048576 ]; then printf '%dG free' $((avail / 1048576))
-    elif [ "$avail" -ge 1024 ]; then printf '%dM free' $((avail / 1024))
-    else printf '%dk free' "$avail"; fi
+    read -r _fs blocks used avail _rest || exit
+    [ "$blocks" -gt 0 ] 2>/dev/null && [ "$avail" -ge 0 ] 2>/dev/null || exit
+    u=$((blocks - avail))
+    [ "$u" -lt 0 ] && u=$used
+    if [ "$blocks" -ge 1048576 ]; then
+        printf '%d/%dG' $(((u + 524288) / 1048576)) $(((blocks + 524288) / 1048576))
+    elif [ "$blocks" -ge 1024 ]; then
+        printf '%d/%dM' $(((u + 512) / 1024)) $(((blocks + 512) / 1024))
+    else
+        printf '%d/%dk' "$u" "$blocks"
+    fi
 })
 
 ## tokens (from pi agent session logs; rescanned only when a log changed)
