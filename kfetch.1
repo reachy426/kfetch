@@ -17,9 +17,11 @@ sh = ${SHELL##*/}
 
 os = ${PRETTY_NAME} + CPU model
 
-wm = ${wm} + screen resolution   (macOS: Quartz + cached display size; Linux/X11: xprop + xrandr)
+disp = display name + resolution + refresh rate   (macOS, cached; omits Quartz & Darwin)
 
-kr = kernel name and release
+wm = ${wm} + screen resolution   (Linux/X11: xprop + xrandr)
+
+kr = kernel name and release   (Linux only)
 
 git = branch plus dirty count   (only inside a work tree)
 

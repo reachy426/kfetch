@@ -72,28 +72,76 @@ if [ -n "$up_s" ] && [ "$up_s" -ge 0 ] 2>/dev/null; then
     [ -n "$load" ] && ups="$ups · load $load"
 fi
 
-## wm + screen resolution (cached on macOS, refreshed in background)
+## display (macOS: name + res + Hz, cached) / wm + res (Linux)
 cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/kfetch"
 if [ "$os" = "Darwin" ]; then
-    wm="Quartz"
-    res_cache="$cache_dir/res"
-    probe_res() {
-        r=$(ioreg -l -r -c IOMobileFramebuffer 2>/dev/null |
-            awk '/"DisplayWidth" = /{w=$NF} /"DisplayHeight" = /{h=$NF} w && h {printf "%s×%s\n", w, h; exit}')
+    disp_cache="$cache_dir/disp"
+    probe_disp() {
+        r=$(ioreg -l -r -c IOMobileFramebuffer 2>/dev/null | awk '
+            /"external" = / && !has_ext { ext = $NF; has_ext = 1 }
+            /"DisplayWidth" = / && !w { w = $NF }
+            /"DisplayHeight" = / && !h { h = $NF }
+            /"IOMFBDisplayRefresh" = / && !hz {
+                if (match($0, /"displayMinRefreshInterval"=[0-9]+/)) {
+                    v = substr($0, RSTART + 28, RLENGTH - 28) + 0
+                    if (v > 0) hz = int(4294967296 / v + 0.5)
+                }
+            }
+            /"DisplayAttributes" = / && !name {
+                if (match($0, /"ProductName"="[^"]+"/)) {
+                    name = substr($0, RSTART + 15, RLENGTH - 16)
+                }
+                if (!hz && match($0, /"MaximumRefreshRate"=[0-9]+/)) {
+                    hz = substr($0, RSTART + 21, RLENGTH - 21) + 0
+                }
+            }
+            END {
+                if (!w || !h) exit
+                if (name == "Color LCD" || (!name && ext == "No")) name = "Built-in"
+                gsub(/[[:space:]]+/, " ", name)
+                sub(/^ /, "", name); sub(/ $/, "", name)
+                if (length(name) > 16) name = substr(name, 1, 16)
+                res = w "×" h (hz ? "@" hz "Hz" : "")
+                if (name != "") printf "%s · %s\n", name, res
+                else printf "%s\n", res
+            }')
         if [ -z "$r" ]; then
-            r=$(system_profiler SPDisplaysDataType 2>/dev/null |
-                awk '/Resolution:/{for(i=1;i<=NF;i++) if($i=="x" && i>1 && i<NF){printf "%s×%s\n", $(i-1), $(i+1); exit}}')
+            r=$(system_profiler SPDisplaysDataType 2>/dev/null | awk '
+                /^        [^ ]/ && /:$/ && !name {
+                    n = $0; sub(/^[[:space:]]+/, "", n); sub(/:$/, "", n)
+                    if (n != "Displays") name = n
+                }
+                /Resolution:/ && !res {
+                    for (i = 1; i <= NF; i++)
+                        if ($i == "x" && i > 1 && i < NF) {
+                            res = $(i-1) "×" $(i+1)
+                            break
+                        }
+                    if (match($0, /[0-9]+(\.[0-9]+)? *Hz/)) {
+                        hz = substr($0, RSTART, RLENGTH)
+                        sub(/ *Hz/, "", hz)
+                        hz = int(hz + 0.5)
+                    }
+                }
+                END {
+                    if (!res) exit
+                    if (name == "Color LCD") name = "Built-in"
+                    if (length(name) > 16) name = substr(name, 1, 16)
+                    out = res (hz ? "@" hz "Hz" : "")
+                    if (name != "") printf "%s · %s\n", name, out
+                    else printf "%s\n", out
+                }')
         fi
         [ -n "$r" ] && printf '%s\n' "$r"
     }
-    if [ -f "$res_cache" ]; then
-        IFS= read -r res <"$res_cache"
-        ( mkdir -p "$cache_dir" && r=$(probe_res) && [ -n "$r" ] &&
-            printf '%s\n' "$r" >"$res_cache.tmp" && mv "$res_cache.tmp" "$res_cache" ) \
+    if [ -f "$disp_cache" ]; then
+        IFS= read -r disp <"$disp_cache"
+        ( mkdir -p "$cache_dir" && r=$(probe_disp) && [ -n "$r" ] &&
+            printf '%s\n' "$r" >"$disp_cache.tmp" && mv "$disp_cache.tmp" "$disp_cache" ) \
             >/dev/null 2>&1 &
     else
-        res=$(probe_res)
-        [ -n "$res" ] && ( mkdir -p "$cache_dir" && printf '%s\n' "$res" >"$res_cache" ) >/dev/null 2>&1
+        disp=$(probe_disp)
+        [ -n "$disp" ] && ( mkdir -p "$cache_dir" && printf '%s\n' "$disp" >"$disp_cache" ) >/dev/null 2>&1
     fi
 elif [ -n "$DISPLAY" ]; then
     if command -v xprop >/dev/null 2>&1; then
@@ -230,8 +278,12 @@ row() {
 
 row sh   "${SHELL##*/}"
 row os   "${PRETTY_NAME}${cpu:+ · $cpu}"
-row wm   "${wm}${res:+ · $res}"
-row kr   "${ke}"
+if [ "$os" = "Darwin" ]; then
+    [ -n "$disp" ] && row disp "$disp"
+else
+    [ -n "$wm" ] || [ -n "$res" ] && row wm "${wm}${wm:+${res:+ · }}${res}"
+    row kr "${ke}"
+fi
 [ -n "$gits" ] && row git "$gits"
 if [ -n "$dsk" ] && [ -n "$mem" ]; then row dsk "$dsk · $mem"
 elif [ -n "$dsk" ]; then row dsk "$dsk"

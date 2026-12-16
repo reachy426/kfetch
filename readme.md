@@ -7,13 +7,11 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
 ```
           .:'        sh   ~ fish
       __ :'__        os   ~ macOS 27.3 · Apple M4
-   .'`__`-'__``.     wm   ~ Quartz · 3840×2160
-  :__________.-'     kr   ~ Darwin 27.3.0
-  :_________:        git  ~ master ±1
-   :_________`-;     dsk  ~ 171/228G · 11/16G RAM
-    `.__.-.__.'      tok  ~ 202.0M today / 771.7M total
-                     brew ~ 196 pkgs
-                     up   ~ 6d 4h · load 1.80
+   .'`__`-'__``.     disp ~ LG TV SSCR2 · 3840×2160@60Hz
+  :__________.-'     git  ~ compact-hw-up
+  :_________:        dsk  ~ 171/228G · 11/16G RAM
+   :_________`-;     brew ~ 196 pkgs
+    `.__.-.__.'      up   ~ 6d 4h · load 1.80
 
     ʕ•ᴥ•ʔ welcome to MOJO4, kekang
 ```
@@ -24,8 +22,8 @@ Minimal fetch script for macOS and Linux. POSIX `sh`, no dependencies.
 | --- | --- | --- |
 | `sh` | `$SHELL` | `$SHELL` |
 | `os` | `sw_vers` + `sysctl machdep.cpu.brand_string` | `/etc/os-release` + `/proc/cpuinfo` |
-| `wm` | `Quartz` + cached `ioreg` / `system_profiler` resolution | `xprop` `_NET_WM_NAME` + `xrandr` (X11) |
-| `kr` | `uname -s -r` | `uname -s -r` |
+| `disp` / `wm` | cached `ioreg` / `system_profiler` (name + res + Hz) | `xprop` `_NET_WM_NAME` + `xrandr` (X11) |
+| `kr` | *(omitted on macOS)* | `uname -s -r` |
 | `git` | `git rev-parse` + `git status --porcelain` in cwd | same / 同左 |
 | `dsk` | `df -k /` + `sysctl hw.memsize` + `vm_stat` | `df -k /` + `/proc/meminfo` |
 | `tok` | pi session logs under `~/.pi/agent` | same / 同左 |
