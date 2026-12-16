@@ -18,6 +18,7 @@ if [ "$os" = "Darwin" ]; then
     } <<EOF
 $(sysctl -n machdep.cpu.brand_string hw.memsize kern.boottime vm.loadavg 2>/dev/null)
 EOF
+    cpu=${cpu#Apple }
     if [ "${mem_bytes:-0}" -gt 0 ] 2>/dev/null; then
         mem_tot=$(((mem_bytes + 536870912) / 1073741824))
         mem_used=$(vm_stat 2>/dev/null | awk '
