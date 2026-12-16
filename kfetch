@@ -7,21 +7,79 @@ os=${ke%% *}
 host=${HOSTNAME:-$(hostname 2>/dev/null)}
 host=${host%%.*}
 
-## os (distro)
+## os (distro), cpu, mem, uptime + load
 if [ "$os" = "Darwin" ]; then
     PRETTY_NAME="macOS $(sw_vers -productVersion)"
+    {
+        IFS= read -r cpu
+        IFS= read -r mem_bytes
+        IFS= read -r boot_line
+        IFS= read -r load_line
+    } <<EOF
+$(sysctl -n machdep.cpu.brand_string hw.memsize kern.boottime vm.loadavg 2>/dev/null)
+EOF
+    [ "${mem_bytes:-0}" -gt 0 ] 2>/dev/null &&
+        mem="$(((mem_bytes + 536870912) / 1073741824))G RAM"
+    bsec=${boot_line#*sec = }
+    bsec=${bsec%%,*}
+    [ "${bsec:-0}" -gt 0 ] 2>/dev/null && up_s=$(($(date +%s) - bsec))
+    load=${load_line#*' '}
+    load=${load%% *}
 else
     . /etc/os-release
+    cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)
+    mem=$(awk '/^MemTotal:/{printf "%dG RAM", ($2 + 524288) / 1048576; exit}' /proc/meminfo 2>/dev/null)
+    if [ -r /proc/uptime ]; then
+        read -r up_f _ </proc/uptime
+        up_s=${up_f%%.*}
+    fi
+    [ -r /proc/loadavg ] && read -r load _ </proc/loadavg
 fi
 
-## wm (macOS has no selectable WM: WindowServer/Quartz Compositor always owns display)
+## uptime + load formatting
+if [ -n "$up_s" ] && [ "$up_s" -ge 0 ] 2>/dev/null; then
+    ud=$((up_s / 86400))
+    uh=$(((up_s % 86400) / 3600))
+    um=$(((up_s % 3600) / 60))
+    if [ "$ud" -gt 0 ]; then ups="${ud}d ${uh}h"
+    elif [ "$uh" -gt 0 ]; then ups="${uh}h ${um}m"
+    else ups="${um}m"; fi
+    [ -n "$load" ] && ups="$ups · load $load"
+fi
+
+## wm + screen resolution (cached on macOS, refreshed in background)
+cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/kfetch"
 if [ "$os" = "Darwin" ]; then
-    wm="Quartz Compositor"
-elif [ -n "$DISPLAY" ] && command -v xprop >/dev/null 2>&1; then
-    id=$(xprop -root -notype _NET_SUPPORTING_WM_CHECK)
-    id=${id##* }
-    wm=$(xprop -id "$id" -notype -len 100 -f _NET_WM_NAME 8t |
-        grep '^_NET_WM_NAME' | cut -d\" -f 2)
+    wm="Quartz"
+    res_cache="$cache_dir/res"
+    probe_res() {
+        r=$(ioreg -l -r -c IOMobileFramebuffer 2>/dev/null |
+            awk '/"DisplayWidth" = /{w=$NF} /"DisplayHeight" = /{h=$NF} w && h {printf "%s×%s\n", w, h; exit}')
+        if [ -z "$r" ]; then
+            r=$(system_profiler SPDisplaysDataType 2>/dev/null |
+                awk '/Resolution:/{for(i=1;i<=NF;i++) if($i=="x" && i>1 && i<NF){printf "%s×%s\n", $(i-1), $(i+1); exit}}')
+        fi
+        [ -n "$r" ] && printf '%s\n' "$r"
+    }
+    if [ -f "$res_cache" ]; then
+        IFS= read -r res <"$res_cache"
+        ( mkdir -p "$cache_dir" && r=$(probe_res) && [ -n "$r" ] &&
+            printf '%s\n' "$r" >"$res_cache.tmp" && mv "$res_cache.tmp" "$res_cache" ) \
+            >/dev/null 2>&1 &
+    else
+        res=$(probe_res)
+        [ -n "$res" ] && ( mkdir -p "$cache_dir" && printf '%s\n' "$res" >"$res_cache" ) >/dev/null 2>&1
+    fi
+elif [ -n "$DISPLAY" ]; then
+    if command -v xprop >/dev/null 2>&1; then
+        id=$(xprop -root -notype _NET_SUPPORTING_WM_CHECK)
+        id=${id##* }
+        wm=$(xprop -id "$id" -notype -len 100 -f _NET_WM_NAME 8t |
+            grep '^_NET_WM_NAME' | cut -d\" -f 2)
+    fi
+    if command -v xrandr >/dev/null 2>&1; then
+        res=$(xrandr --current 2>/dev/null | awk '/\*/{sub(/x/,"×",$1); print $1; exit}')
+    fi
 fi
 
 ## git: branch + dirty count, only inside a work tree
@@ -57,7 +115,7 @@ dsk=$(df -k / 2>/dev/null | {
 
 ## tokens (from pi agent session logs; rescanned only when a log changed)
 logs="$HOME/.pi/agent/sessions $HOME/.pi/agent/subagents/sessions"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/kfetch/tokens"
+cache="$cache_dir/tokens"
 scan() {
     find $logs -name '*.jsonl' 2>/dev/null | xargs grep -h '"totalTokens":[0-9]' 2>/dev/null |
         awk -v today="$(date -u +%Y-%m-%d)" '
@@ -78,7 +136,7 @@ else
 fi
 if [ "$needs" = 1 ]; then
     # off the critical path: show the last known totals, rescan in background
-    ( mkdir -p "${cache%/*}" && scan >"$cache.tmp" && mv "$cache.tmp" "$cache" ) \
+    ( mkdir -p "$cache_dir" && scan >"$cache.tmp" && mv "$cache.tmp" "$cache" ) \
         >/dev/null 2>&1 &
 fi
 [ "${tsum:-0}" -gt 0 ] || tday= tsum=
@@ -113,7 +171,6 @@ count() {
     printf '%d.%d%s' $((d / 10)) $((d % 10)) "$u"
 }
 
-
 ## logo: Apple mark for the left column
 logo=$(cat <<'EOF'
         .:'
@@ -126,19 +183,32 @@ logo=$(cat <<'EOF'
 EOF
 )
 
-## output: logo left, rows right
-rows="  ${cyan}os${white} ~ ${PRETTY_NAME}
-  ${cyan}sh${white} ~ ${SHELL##*/}
-  ${cyan}wm${white} ~ ${wm}
-  ${cyan}kr${white} ~ ${ke}"
+## output: logo left, 4-char aligned rows right
+rows=""
+row() {
+    case $1 in
+    ?)   k="$1   " ;;
+    ??)  k="$1  " ;;
+    ???) k="$1 " ;;
+    *)   k="$1" ;;
+    esac
+    if [ -z "$rows" ]; then rows="  ${cyan}${k}${white} ~ $2"
+    else rows="$rows
+  ${cyan}${k}${white} ~ $2"; fi
+}
 
-row() { rows="$rows
-  ${cyan}$1${white} ~ $2"; }
-
+row sh   "${SHELL##*/}"
+row os   "${PRETTY_NAME}${cpu:+ · $cpu}"
+row wm   "${wm}${res:+ · $res}"
+row kr   "${ke}"
 [ -n "$gits" ] && row git "$gits"
-[ -n "$dsk" ] && row dsk "$dsk"
+if [ -n "$dsk" ] && [ -n "$mem" ]; then row dsk "$dsk · $mem"
+elif [ -n "$dsk" ]; then row dsk "$dsk"
+elif [ -n "$mem" ]; then row dsk "$mem"
+fi
 [ -n "$tsum" ] && row tok "$(count "$tday") today / $(count "$tsum") total"
 [ -n "$brews" ] && row brew "$brews"
+[ -n "$ups" ] && row up "$ups"
 
 printf '\n'
 LOGO="$logo" ROWS="$rows" logo_color="${esc}[97m" reset="$reset" awk 'BEGIN {
