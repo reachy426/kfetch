@@ -7,13 +7,11 @@ Minimal fetch script for macOS and Linux (Nerd Font icon edition). POSIX `sh`, n
 ```
           .:'         │ fish
       __ :'__         │ macOS 27.3 · Apple M4
-   .'`__`-'__``.      │ Quartz · 3840×2160
-  :__________.-'      │ Darwin 27.3.0
-  :_________:         │ nerd-font
-   :_________`-;      │ 171/228G · 11/16G RAM
-    `.__.-.__.'       │ 202.0M today / 771.7M total
-                      │ 196 pkgs
-                      │ 6d 4h · load 1.80
+   .'`__`-'__``.      │ LG TV SSCR2 · 3840×2160@60Hz
+  :__________.-'      │ nerd-font
+  :_________:         │ 171/228G · 11/16G RAM
+   :_________`-;      │ 196 pkgs
+    `.__.-.__.'       │ 6d 4h · load 1.80
 
     ʕ•ᴥ•ʔ welcome to MOJO4, kekang
 ```
@@ -24,8 +22,8 @@ Minimal fetch script for macOS and Linux (Nerd Font icon edition). POSIX `sh`, n
 | --- | --- | --- | --- |
 | `` | shell | `$SHELL` | `$SHELL` |
 | `` / `` | os + cpu | `sw_vers` + `sysctl machdep.cpu.brand_string` | `/etc/os-release` + `/proc/cpuinfo` |
-| `` | wm + res | `Quartz` + cached `ioreg` / `system_profiler` resolution | `xprop` `_NET_WM_NAME` + `xrandr` (X11) |
-| `` | kernel | `uname -s -r` | `uname -s -r` |
+| `` / `` | display / wm | cached `ioreg` / `system_profiler` (name + res + Hz) | `xprop` `_NET_WM_NAME` + `xrandr` (X11) |
+| `` | kernel | *(omitted on macOS)* | `uname -s -r` |
 | `` | git | `git rev-parse` + `git status --porcelain` in cwd | same / 同左 |
 | `` | disk + ram | `df -k /` + `sysctl hw.memsize` + `vm_stat` | `df -k /` + `/proc/meminfo` |
 | `` | tokens | pi session logs under `~/.pi/agent` | same / 同左 |
