@@ -191,6 +191,7 @@ esc=$(printf '\033')
 magenta="${esc}[35m"
 cyan="${esc}[36m"
 white="${esc}[37m"
+dim="${esc}[90m"
 reset="${esc}[0m"
 
 ## tokens as 1.2M / 345k
@@ -214,32 +215,28 @@ logo=$(cat <<'EOF'
 EOF
 )
 
-## output: logo left, 4-char aligned rows right
+## output: logo left, compact Nerd Font icons + thin separator right
 rows=""
 row() {
-    case $1 in
-    ?)   k="$1   " ;;
-    ??)  k="$1  " ;;
-    ???) k="$1 " ;;
-    *)   k="$1" ;;
-    esac
-    if [ -z "$rows" ]; then rows="  ${cyan}${k}${white} ~ $2"
+    if [ -z "$rows" ]; then rows="  ${cyan}${1}${dim} │ ${white}${2}"
     else rows="$rows
-  ${cyan}${k}${white} ~ $2"; fi
+  ${cyan}${1}${dim} │ ${white}${2}"; fi
 }
 
-row sh   "${SHELL##*/}"
-row os   "${PRETTY_NAME}${cpu:+ · $cpu}"
-row wm   "${wm}${res:+ · $res}"
-row kr   "${ke}"
-[ -n "$gits" ] && row git "$gits"
-if [ -n "$dsk" ] && [ -n "$mem" ]; then row dsk "$dsk · $mem"
-elif [ -n "$dsk" ]; then row dsk "$dsk"
-elif [ -n "$mem" ]; then row dsk "$mem"
+if [ "$os" = "Darwin" ]; then ic_os=""; else ic_os=""; fi
+
+row "" "${SHELL##*/}"
+row "$ic_os" "${PRETTY_NAME}${cpu:+ · $cpu}"
+row "" "${wm}${res:+ · $res}"
+row "" "${ke}"
+[ -n "$gits" ] && row "" "$gits"
+if [ -n "$dsk" ] && [ -n "$mem" ]; then row "" "$dsk · $mem"
+elif [ -n "$dsk" ]; then row "" "$dsk"
+elif [ -n "$mem" ]; then row "" "$mem"
 fi
-[ -n "$tsum" ] && row tok "$(count "$tday") today / $(count "$tsum") total"
-[ -n "$brews" ] && row brew "$brews"
-[ -n "$ups" ] && row up "$ups"
+[ -n "$tsum" ] && row "" "$(count "$tday") today / $(count "$tsum") total"
+[ -n "$brews" ] && row "" "$brews"
+[ -n "$ups" ] && row "" "$ups"
 
 printf '\n'
 LOGO="$logo" ROWS="$rows" logo_color="${esc}[97m" reset="$reset" awk 'BEGIN {
